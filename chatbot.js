@@ -1,4 +1,4 @@
-/** MAX EFEX guided assistant. Deterministic answers; no API keys or external AI calls. */
+/** MAX EFEX optional AI with local fallback */
 // Classic-script wrapper keeps direct file:// previews working without leaking lexical globals.
 (() => {
 'use strict';
@@ -38,7 +38,7 @@ function getAssistantReply(input, context = {}) {
   }
 
   if (!advancedPackage && has(text, ['privacy', 'saved', 'stored', 'personal data', 'human', 'real person', 'ai bot', 'chatgpt'])) {
-    return reply('assistant-info', 'I’m a guided website assistant with prepared answers about MAX EFEX services. I’m not a live person or a connected AI model. This chat stays in this page’s memory and is cleared when you reload; it is not sent to an AI service. The WhatsApp handoff includes your recent chat only when you choose to open the draft. Please leave out passwords, payment details and other sensitive information.', [{ label: 'Email the studio', href: 'mailto:maxefexgraphics@gmail.com' }]);
+    return reply('assistant-info', 'I am ME, a website assistant. AI mode shares this AI session with Cloudflare Workers AI. WhatsApp opens a separate draft. Never share sensitive information.', [{ label: 'Email the studio', href: 'mailto:maxefexgraphics@gmail.com' }]);
   }
   if (has(text, ['public launch', 'launch policy', 'before launch', 'go live', 'full payment', 'full-payment', 'fullpayment', 'cleared payment', 'remaining balance', 'payment policy']) || /\b(activate|activation|handover|publishing)\b/.test(text)) {
     return reply('payment-activation', 'You review and approve the agreed private preview first. Public launch or activation, and final handover of the newly commissioned work, take place only after the full project balance and any approved additional charges have cleared. A pending transfer or payment screenshot is not cleared payment. Any advance and payment milestones are stated in your written quotation; there is no fixed advance percentage here. This applies to the commissioned project, not an unrelated fully paid website or a client-owned domain.', [PAYMENT_LINK, TERMS_LINK], ['Update plans', 'Domain renewal charges', 'Contact the studio']);
@@ -163,7 +163,7 @@ function initStudioAssistant() {
   else { const fallback = element('img'); fallback.src = 'images/logo-mark.svg'; fallback.alt = ''; logo.append(fallback); }
   const heading = element('div');
   const title = element('h2', '', 'Studio assistant'); title.id = 'me-assistant-title';
-  const description = element('p', '', 'Instant answers · guided assistant'); description.id = 'me-assistant-description';
+  const description = element('p', '', 'ME · Guided answers or optional AI'); description.id = 'me-assistant-description';
   heading.append(title, description); brand.append(logo, heading);
   const close = element('button', 'me-assistant-icon-button', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close assistant');
   header.append(brand, close);
@@ -180,6 +180,9 @@ function initStudioAssistant() {
   const reset = element('button', 'me-assistant-reset', 'New chat'); reset.type = 'button';
   const disclosure = element('p', 'me-assistant-disclosure', 'WhatsApp opens a draft with your recent chat. Review it before sending. Please omit sensitive details.');
   footer.append(handoff, reset, disclosure);
+  const choice=element('label','');const ai=document.createElement('input');ai.type='checkbox';choice.append(ai,' Use AI · Send recent AI chat to Cloudflare Workers AI. Answers may be inaccurate. No private data.');choice.style.cssText='display:block;grid-column:1/-1;font-size:12px;line-height:1.4;color:#fff;cursor:pointer';ai.style.cssText='accent-color:#ff793c;vertical-align:middle;width:17px;height:17px';
+  footer.prepend(choice);let controller=null,context=[];
+  ai.onchange=()=>{controller?.abort();controller=null;context=[];send.disabled=false;send.textContent='Send ↗';description.textContent=ai.checked?'ME · AI enabled':'ME · Guided answers';input.focus()};
   dialog.append(header, log, quick, form, footer);
   document.body.append(launcher, dialog);
   let lastFocus;
@@ -208,17 +211,50 @@ function initStudioAssistant() {
       const button = element('button', '', text); button.type = 'button'; button.addEventListener('click', () => ask(text)); quick.append(button);
     });
   }
-  function ask(value) {
-    const text = String(value).trim().slice(0, 600); if (!text) return;
-    message('user', text); history.push({ role: 'user', text });
-    const answer = getAssistantReply(text);
-    message('assistant', answer.text, answer.links); history.push({ role: 'assistant', text: answer.text });
-    if (history.length > 24) history.splice(0, history.length - 24);
-    suggestions(answer.suggestions); input.value = ''; updateHandoff(); input.focus();
+  function stickerPolicy(text){
+    if(!/stic?ker|stikk[ae]r|സ്റ്റിക്ക|ഒട്ടിക്ക|ottikk|ottikkan/i.test(text))return null;
+    const ml=/[ഀ-ൿ]/.test(text), mg=/vandi|ottik|vara|innu|naale|venam|mathi|maathram|cheyy|ethra|aanu|nale/i.test(text);
+    const design=/design only|only design|design (ma+thram|mathi)|ഡിസൈൻ മാത്രം/i.test(text);
+    if(!design&&!/visit|installation|install|fitting|fixing|come|ottik|vara|ഒട്ടിക്ക|വരാ|വരുമോ|site work/i.test(text))return null;
+    const t=design?[
+      'We can provide the design online under MAX EFEX design rates. No site appointment is needed. What size do you need?',
+      'Design online aayi cheyyaam. MAX EFEX design rates aanu baadhakam. Site appointment venda. Size ethra aanu?',
+      'ഡിസൈൻ ഓൺലൈനായി നൽകാം. MAX EFEX ഡിസൈൻ നിരക്കുകൾ ബാധകമാണ്. സൈറ്റ് അപ്പോയിന്റ്മെന്റ് വേണ്ട. സൈസ് എത്രയാണ്?'
+    ]:[
+      'On-site fitting depends on the owner’s availability between studio projects. Please request planned appointments at least two days ahead. Only the owner can confirm a visit. Where is the vehicle?',
+      'MAX EFEX work kazhinju owner free aanenkil maathram site-il varaam. Planned workinu randu divasam munpenkilum appointment chodikkanam. Owner confirm cheythaale booking urappaakoo. Location evideyaanu?',
+      'MAX EFEX ജോലികൾക്കിടയിൽ ഒഴിവുണ്ടെങ്കിൽ മാത്രമേ നേരിട്ട് വരാനാകൂ. മുൻകൂട്ടി പ്ലാൻ ചെയ്യുന്ന ജോലിക്ക് കുറഞ്ഞത് രണ്ട് ദിവസം മുമ്പ് അപ്പോയിന്റ്മെന്റ് ചോദിക്കണം. ഉടമ സ്ഥിരീകരിച്ചാലേ ബുക്കിങ് ഉറപ്പാകൂ. സ്ഥലം എവിടെയാണ്?'
+    ];
+    return {text:t[ml?2:mg?1:0],links:[],suggestions:[]};
+  }
+  async function ask(value) {
+    const text=String(value).trim().slice(0,600); if(!text||controller)return;
+    message('user',text);history.push({role:'user',text});input.value='';updateHandoff();
+    const fixed=stickerPolicy(text);let answer=fixed||getAssistantReply(text);
+    if(ai.checked&&fixed)context=[...context.slice(-4),{role:"user",text},{role:"assistant",text:fixed.text}];
+    if(ai.checked&&!fixed){
+      const c=controller=new AbortController(); const timer=setTimeout(()=>c.abort(),25000);
+      send.disabled=true;send.textContent='…';
+      const recent=[...context.slice(-6),{role:'user',text}];
+      try {
+        const res=await fetch('https://maxefex-me-preview.mediamaxefex.workers.dev/d9e0db89d7805ba061624912',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(recent),signal:c.signal});
+        const data=await res.json();if(!res.ok||typeof data.text!=="string"||!data.text.trim()||/(\b[a-z]{3,}\b)\s+\1\b.*(\b[a-z]{3,}\b)\s+\2\b/i.test(data.text))throw Error();
+        if(controller!==c)return;
+        answer={text:data.text,links:[],suggestions:[]};
+        context=[...recent,{role:'assistant',text:data.text.slice(0,700)}];
+      }catch{
+        if(controller!==c)return;
+        answer={...answer,text:'AI unavailable · Guided reply: '+answer.text};
+      }finally{clearTimeout(timer);if(controller===c){controller=null;send.disabled=false;send.textContent='Send ↗'}}
+    }
+    message('assistant',answer.text,answer.links);history.push({role:'assistant',text:answer.text});
+    if(history.length>24)history.splice(0,history.length-24);
+    suggestions(answer.suggestions);updateHandoff();input.focus();
   }
   function start() {
+    controller?.abort();controller=null;context=[];send.disabled=false;send.textContent='Send ↗';
     history.splice(0); log.replaceChildren();
-    message('assistant', 'Welcome to MAX EFEX Graphics. I can help you compare packages, understand technology options and plan a conversation with the studio. You can also ask in Malayalam.');
+    message('assistant', 'Welcome to MAX EFEX Graphics. Ask about packages and services, or select Use AI below for conversational replies. മലയാളത്തിലും ചോദിക്കാം.');
     suggestions(STARTERS); updateHandoff();
   }
   function openAssistant(question) {
