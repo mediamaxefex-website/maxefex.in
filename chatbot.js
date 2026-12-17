@@ -211,26 +211,33 @@ function initStudioAssistant() {
       const button = element('button', '', text); button.type = 'button'; button.addEventListener('click', () => ask(text)); quick.append(button);
     });
   }
-  function stickerPolicy(text){
-    if(!/stic?ker|stikk[ae]r|സ്റ്റിക്ക|ഒട്ടിക്ക|ottikk|ottikkan/i.test(text))return null;
-    const ml=/[ഀ-ൿ]/.test(text), mg=/vandi|ottik|vara|innu|naale|venam|mathi|maathram|cheyy|ethra|aanu|nale/i.test(text);
-    const design=/design only|only design|design (ma+thram|mathi)|ഡിസൈൻ മാത്രം/i.test(text);
-    if(!design&&!/visit|installation|install|fitting|fixing|come|ottik|vara|ഒട്ടിക്ക|വരാ|വരുമോ|site work/i.test(text))return null;
-    const t=design?[
-      'We can provide the design online under MAX EFEX design rates. No site appointment is needed. What size do you need?',
-      'Design online aayi cheyyaam. MAX EFEX design rates aanu baadhakam. Site appointment venda. Size ethra aanu?',
-      'ഡിസൈൻ ഓൺലൈനായി നൽകാം. MAX EFEX ഡിസൈൻ നിരക്കുകൾ ബാധകമാണ്. സൈറ്റ് അപ്പോയിന്റ്മെന്റ് വേണ്ട. സൈസ് എത്രയാണ്?'
-    ]:[
-      'On-site fitting depends on the owner’s availability between studio projects. Please request planned appointments at least two days ahead. Only the owner can confirm a visit. Where is the vehicle?',
-      'MAX EFEX work kazhinju owner free aanenkil maathram site-il varaam. Planned workinu randu divasam munpenkilum appointment chodikkanam. Owner confirm cheythaale booking urappaakoo. Location evideyaanu?',
-      'MAX EFEX ജോലികൾക്കിടയിൽ ഒഴിവുണ്ടെങ്കിൽ മാത്രമേ നേരിട്ട് വരാനാകൂ. മുൻകൂട്ടി പ്ലാൻ ചെയ്യുന്ന ജോലിക്ക് കുറഞ്ഞത് രണ്ട് ദിവസം മുമ്പ് അപ്പോയിന്റ്മെന്റ് ചോദിക്കണം. ഉടമ സ്ഥിരീകരിച്ചാലേ ബുക്കിങ് ഉറപ്പാകൂ. സ്ഥലം എവിടെയാണ്?'
-    ];
-    return {text:t[ml?2:mg?1:0],links:[],suggestions:[]};
+  function stickerPolicy(text, previous=''){
+    const topic=/sti(?:c?k|kk)[ae]r|സ്റ്റിക്ക|സ്റ്റികർ|ഒട്ടിക്ക|ഒട്ടിക്കാൻ|ottik|vinyl decal|vehicle decal/i;
+    const fit=/\b(?:visit|install(?:ation)?|fit(?:ting)?|fix(?:ing)?|apply|paste|come|site work)\b|ottik|ഒട്ടിക്ക|ഒട്ടിക്കാൻ|ഫിറ്റിങ്|ഫിറ്റിംഗ്|വരുമോ|വരാമോ|varaamo|varumo/i.test(text);
+    const design=/design|ഡിസൈ|ഡിസെ|artwork|vector|cutting.ready|file only|online|ഓൺലൈൻ/i.test(text);
+    const price=/rate|price|cost|charge|ethra|വില|നിരക്ക്|ചാർജ്|എത്ര രൂപ|₹/i.test(text);
+    if(!topic.test(text)&&!(topic.test(previous)&&(fit||design||price)&&!/logo|website|ലോഗോ|വെബ്|poster|seo/i.test(text)))return null;
+    const i=/[ഀ-ൿ]/.test(text)?2:/vandi|ottik|vara|innu|naale|venam|mathi|ma+thram|cheyy|ethra|aanu|nale|engane|aano|undo/i.test(text)?1:0;
+    const out=[];
+    if(fit)out.push([
+      'For fitting, request an appointment at least two days ahead. Short notice depends on availability. Only the owner can confirm the date, time and costs for labour, materials and travel.',
+      'Sticker ottikkaan kuranjathu randu divasam munpe appointment chodikkanam. Pettennu venamenkil owner free aavanam. Date, time, kooli, material, yaathra chelavu enniva owner confirm cheyyum.',
+      'സ്റ്റിക്കർ ഒട്ടിക്കാൻ കുറഞ്ഞത് രണ്ട് ദിവസം മുമ്പ് സമയം ചോദിക്കണം. അടിയന്തരമായി വേണമെങ്കിൽ ഉടമയ്ക്ക് ഒഴിവുണ്ടാകണം. തീയതി, സമയം, കൂലി, മെറ്റീരിയൽ, യാത്രാച്ചെലവ് എന്നിവ ഉടമ ഉറപ്പാക്കും.'
+    ][i]);
+    if(design||(!fit&&price))out.push([
+      'Online design needs no appointment. Custom print or cutting artwork has a ₹500 minimum. Hourly work is ₹1,000/hour where applicable. These are design charges only. Printing and fitting are quoted separately.',
+      'Online designinu appointment venda. Printing/cutting design minimum ₹500. Hourly work aanenkil manikkoorinu ₹1,000. Printingum fittingum separate quote aanu.',
+      'ഓൺലൈനായി ഡിസൈൻ മാത്രം വേണമെങ്കിൽ അപ്പോയിന്റ്മെന്റ് വേണ്ട. പ്രിന്റിങ് അല്ലെങ്കിൽ കട്ടിങ് ഡിസൈനിന് കുറഞ്ഞത് ₹500. മണിക്കൂർ നിരക്ക് ബാധകമാണെങ്കിൽ മണിക്കൂറിന് ₹1,000. പ്രിന്റിങ്ങിനും ഒട്ടിക്കുന്നതിനും ചെലവ് വേറെയാണ്.'
+    ][i]);
+    if(fit===design)out.push(['Do you need fitting or just the design file?','Ottikkanano, design file maathram mathiyo?','ഒട്ടിക്കണോ, ഡിസൈൻ ഫയൽ മാത്രം മതിയോ?'][i]);
+    else if(fit)out.push(['Which vehicle model is it?','Vandi ethu model aanu?','വാഹനത്തിന്റെ മോഡൽ ഏതാണ്?'][i]);
+    else if(!fit&&!/\d\s*(cm|mm|inch|ft|x|×|സെമീ)/i.test(text))out.push(['What width and height do you need?','Neelavum veethiyum ethra venam?','നീളവും വീതിയും എത്ര വേണം?'][i]);
+    return reply('sticker',out.join('\n\n'));
   }
   async function ask(value) {
     const text=String(value).trim().slice(0,600); if(!text||controller)return;
     message('user',text);history.push({role:'user',text});input.value='';updateHandoff();
-    const fixed=stickerPolicy(text);let answer=fixed||getAssistantReply(text);
+    const fixed=stickerPolicy(text,history.at(-3)?.text);let answer=fixed||getAssistantReply(text);
     if(ai.checked&&fixed)context=[...context.slice(-4),{role:"user",text},{role:"assistant",text:fixed.text}];
     if(ai.checked&&!fixed){
       const c=controller=new AbortController(); const timer=setTimeout(()=>c.abort(),25000);
