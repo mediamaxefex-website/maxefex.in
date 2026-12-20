@@ -1,0 +1,56 @@
+name: Capture public portfolio previews
+on:
+  push:
+    paths: ['.github/workflows/portfolio-previews.yml']
+permissions:
+  contents: write
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Capture desktop and mobile
+        run: |
+          mkdir -p images/previews
+          python -m pip install --quiet playwright pillow
+          python -m playwright install chromium
+          python - <<'PY'
+          import asyncio,io
+          from playwright.async_api import async_playwright
+          from PIL import Image, ImageStat
+          async def main():
+              async with async_playwright() as pw:
+                  browser=await pw.chromium.launch()
+                  limit=asyncio.Semaphore(4)
+                  async def capture(host,device,w,h):
+                      async with limit:
+                          page=await browser.new_page(viewport={'width':w,'height':h},is_mobile=device=='mobile',has_touch=device=='mobile')
+                          try:
+                              r=await page.goto('https://'+host,wait_until='domcontentloaded',timeout=30000)
+                              assert r.ok and page.url.split('/')[2] in (host,'www.'+host)
+                              await page.wait_for_timeout(4800)
+                              im=Image.open(io.BytesIO(await page.screenshot(timeout=12000)))
+                              assert max(ImageStat.Stat(im).stddev)>10
+                              im.thumbnail((960,960))
+                              im.save('images/previews/'+host+'-'+device+'.webp',quality=84)
+                          except Exception as e: print(host,device,str(e)[:120])
+                          finally: await page.close()
+                  await asyncio.gather(*(capture(host,*d) for host in ["888thekkady.co.in","perfectinterio.co.in","houseoflavira.com","maliyilmed.in","herasglam.co.in","glowroot.co.in","vinayakainteriors.co.in","lensavenueopticals.co.in","serascookingclass.co.in","antheramakeovers.com","globalnavik.com"] for d in [('desktop',1440,900),('mobile',390,844)]))
+                  await browser.close()
+          asyncio.run(main())
+          PY
+      - name: Publish previews
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions[bot]@users.noreply.github.com
+          git add images/previews/*.webp
+          git diff --cached --quiet && exit 0
+          git commit -m "Capture client websites at desktop and phone widths"
+          gh auth setup-git
+          git pull --rebase
+          git push
